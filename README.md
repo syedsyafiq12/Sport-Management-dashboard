@@ -5,7 +5,7 @@ A multi-section sports management dashboard for Tenaga Nasional Berhad, organise
 ## Management sections
 - **Hockey:** TNB Thunderstars, TNB Thunderbolts, national / elite hockey, school hockey development, hockey equipment, facilities, events and other hockey activities.
 - **Golf:** TNB Golf Team, golf development, tournaments, sponsorship, facilities and other golf activities.
-- **Sports CSR:** Malaysia Hockey Confederation (MHC), Sekolah Angkat, Serahan Kayu Hoki, Golf CSR and Other Sports CSR.
+- **Sports CSR:** Malaysia Hockey Confederation (MHC), Sekolah Angkat Hoki, Serahan Kayu Hoki, Golf and Other Sport.
 
 ## Data and reporting
 - Historical records and FY2027 onwards are supported through the financial-year field.

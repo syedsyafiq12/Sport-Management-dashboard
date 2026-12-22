@@ -1,14 +1,18 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const C = window.TNB_CSR_CONFIG;
 const SECTION_TYPES = {
   Hockey: ['TNB Thunderstars','TNB Thunderbolts','National Team / Elite Hockey','School Hockey Development','Hockey Equipment & Facilities','Hockey Events & Competitions','Other Hockey'],
   Golf: ['TNB Golf Team','Golf Development','Golf Tournament / Event','Golf Sponsorship','Golf Facilities','Other Golf'],
-  CSR: ['Malaysia Hockey Confederation (MHC)','Sekolah Angkat','Serahan Kayu Hoki','Golf CSR','Other Sports CSR']
+  CSR: ['Malaysia Hockey Confederation (MHC)','Sekolah Angkat Hoki','Serahan Kayu Hoki','Golf','Other Sport']
 };
 const SECTIONS = Object.keys(SECTION_TYPES);
+// names used before the CSR subtopics were renamed
+const OLD_TYPES = {'Sekolah Angkat':'Sekolah Angkat Hoki','Golf CSR':'Golf','Other Sports CSR':'Other Sport'};
+const DEFAULT_BUDGETS = {2027:{Hockey:4000000,CSR:8000000,Golf:700000}};
+let budgets={}, budgetError=false, activeType='all';
 const $ = id => document.getElementById(id);
 let auth, db, currentUser, records = [];
 let activeSection='all', activeStatus='all', selectedId=null, viewRows=[];
@@ -20,10 +24,37 @@ function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('sho
 function setupError(msg){$('loginMessage').textContent=msg;$('loginMessage').classList.add('error')}
 function validConfig(){return C?.firebase?.apiKey&&!C.firebase.apiKey.startsWith('YOUR_')&&C.firebase.projectId&&!C.firebase.projectId.startsWith('YOUR_')&&C.firebase.appId&&!C.firebase.appId.startsWith('YOUR_')}
 function init(){if(!validConfig()){setupError('Setup required: add your Firebase Web App values in config.js before signing in.');$('loginBtn').disabled=true;return}const app=initializeApp(C.firebase);auth=getAuth(app);db=getFirestore(app);onAuthStateChanged(auth,async user=>{if(!user){currentUser=null;$('appView').classList.add('hidden');$('loginView').classList.remove('hidden');return}try{const access=await getDoc(doc(db,'config','access'));const admins=(access.exists()?access.data().admins:[])||[];if(!admins.map(x=>String(x).toLowerCase()).includes(String(user.email||'').toLowerCase())){await signOut(auth);setupError('This Google account is not on the administrator access list.');return}currentUser=user;$('loginView').classList.add('hidden');$('appView').classList.remove('hidden');$('userName').textContent=user.displayName||'Administrator';$('userEmail').textContent=user.email;$('avatar').textContent=(user.displayName||user.email||'A').slice(0,1).toUpperCase();$('connectionStatus').textContent='● Live database';$('connectionStatus').style.color='var(--green)';await loadRecords()}catch(e){console.error(e);if(e.code==='permission-denied'){await signOut(auth);setupError('This Google account is not on the administrator access list.')}else setupError('Unable to verify administrator access. Check Firestore rules and config/access.')}})}
-async function loadRecords(){const snap=await getDocs(collection(db,'sports_programmes'));records=snap.docs.map(d=>({id:d.id,...d.data(),section:d.data().section||'CSR'}));renderAll()}
+async function loadRecords(){const snap=await getDocs(collection(db,'sports_programmes'));records=snap.docs.map(d=>{const r={id:d.id,...d.data()};r.section=r.section||'CSR';r.category=OLD_TYPES[r.category]||r.category;return r});await loadBudgets();renderAll()}
+async function loadBudgets(){try{const s=await getDocs(collection(db,'sports_budgets'));budgets=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));budgetError=false}catch(e){console.error(e);budgets={};budgetError=true}}
+// built here so that an older cached index.html still works
+function ensureBudgetUi(){
+  if($('budgetCard'))return;
+  const chips=document.createElement('div');chips.id='typeChips';chips.className='chips hidden';$('sectionChips').after(chips);
+  chips.addEventListener('click',e=>{const b=e.target.closest('[data-type]');if(b){activeType=b.dataset.type;render()}});
+  const card=document.createElement('section');card.id='budgetCard';card.className='card';$('kpis').before(card);
+  card.addEventListener('submit',saveBudgets);
+}
+const budgetYear=()=>$('yearFilter').value==='all'?'2027':$('yearFilter').value;
+function renderBudgets(){
+  ensureBudgetUi();
+  const year=budgetYear(),saved=budgets[year],plan=saved||DEFAULT_BUDGETS[year]||{};
+  const total=(rows,k)=>rows.reduce((a,r)=>a+(Number(r[k])||0),0),inYear=records.filter(r=>String(r.year)===year);
+  const note=budgetError?'Budgets could not be loaded. Publish the latest firestore.rules in Firebase, then reload.':saved?'':'Not saved yet. Check the amounts, then click Save budgets.';
+  $('budgetCard').innerHTML=`<h2>Budget by pillar, FY${esc(year)}</h2><form><div class="budget-grid">${['Hockey','CSR','Golf'].map(s=>{const rows=inYear.filter(r=>r.section===s),b=Number(plan[s])||0,a=total(rows,'budget'),left=b-a;
+    const types=s==='CSR'?`<ul>${SECTION_TYPES.CSR.map(t=>`<li><span>${esc(t)}</span><b>${money(total(rows.filter(r=>r.category===t),'budget'))}</b></li>`).join('')}</ul>`:'';
+    return `<div class="budget-box"><label>${s} total budget (RM)<input name="${s}" type="number" min="0" step="0.01" value="${b}"></label><p>Allocated <b>${money(a)}</b><br>Remaining <b class="${left<0?'over-text':''}">${money(left)}</b><br>Spent <b>${money(total(rows,'spent'))}</b></p>${types}</div>`}).join('')}</div>
+    <div class="actions"><button type="submit" class="btn primary" ${budgetError?'disabled':''}>Save budgets</button><span class="small muted">${note}</span></div></form>`;
+  $('typeChips').classList.toggle('hidden',activeSection!=='CSR');
+  $('typeChips').innerHTML=['all',...SECTION_TYPES.CSR].map(t=>`<button class="chip" data-type="${esc(t)}" aria-pressed="${t===activeType}">${t==='all'?'All CSR':esc(t)}</button>`).join('');
+}
+async function saveBudgets(e){
+  e.preventDefault();const year=budgetYear(),data={updatedAt:serverTimestamp(),updatedBy:currentUser.email};
+  for(const s of SECTIONS){const n=Number(e.target.elements[s].value);if(!Number.isFinite(n)||n<0){toast('Enter a valid budget');return}data[s]=n}
+  try{await setDoc(doc(db,'sports_budgets',year),data);budgets[year]=data;renderBudgets();toast(`FY${year} budgets saved`)}catch(err){toast('Save failed: '+err.message)}
+}
 const STATUSES=['Planned','Ongoing','Completed','On hold'];
 function slug(s){return String(s||'').toLowerCase().replace(/\s+/g,'-')}
-function filtered(skip){const y=$('yearFilter').value,st=$('stateFilter').value,q=$('searchInput').value.trim().toLowerCase();return records.filter(r=>(y==='all'||String(r.year)===y)&&(st==='all'||r.state===st)&&(skip==='section'||activeSection==='all'||r.section===activeSection)&&(skip==='status'||activeStatus==='all'||r.status===activeStatus)&&(!q||[r.name,r.state,r.partner,r.category,r.section,r.location].some(v=>String(v||'').toLowerCase().includes(q))))}
+function filtered(skip){const y=$('yearFilter').value,st=$('stateFilter').value,q=$('searchInput').value.trim().toLowerCase();return records.filter(r=>(y==='all'||String(r.year)===y)&&(st==='all'||r.state===st)&&(skip==='section'||activeSection==='all'||r.section===activeSection)&&(skip==='section'||activeSection!=='CSR'||activeType==='all'||r.category===activeType)&&(skip==='status'||activeStatus==='all'||r.status===activeStatus)&&(!q||[r.name,r.state,r.partner,r.category,r.section,r.location].some(v=>String(v||'').toLowerCase().includes(q))))}
 function renderAll(){
   const state=$('stateFilter'),chosen=state.value;
   state.innerHTML='<option value="all">All states</option>'+[...new Set(records.map(r=>r.state).filter(Boolean))].sort().map(s=>`<option>${esc(s)}</option>`).join('');
@@ -32,6 +63,7 @@ function renderAll(){
 }
 function render(){
   $('statusFilter').value=activeStatus;
+  renderBudgets();
   viewRows=filtered();
   const inSection=filtered('section'),inStatus=filtered('status');
   $('sectionChips').innerHTML=['all',...SECTIONS].map(s=>`<button class="chip" data-section="${s}" aria-pressed="${s===activeSection}">${s==='all'?'All sports':s} <span>${s==='all'?inSection.length:inSection.filter(r=>r.section===s).length}</span></button>`).join('');
@@ -135,11 +167,11 @@ function csvNumber(value,label,line,fallback=0){
   if(!Number.isFinite(n))throw new Error(`Record ${line}: "${value}" is not a valid ${label}. Nothing was imported.`);
   return n;
 }
-async function importCsv(file){try{const rows=parseCsv(await file.text());const items=rows.map((r,i)=>({r,line:i+1})).filter(x=>x.r.name).map(({r,line})=>{const section=SECTIONS.includes(r.section)?r.section:'CSR';const category=SECTION_TYPES[section].includes(r.category)?r.category:SECTION_TYPES[section][0];return {name:r.name,section,category,year:csvNumber(r.year,'year',line,2026),status:['Planned','Ongoing','Completed','On hold'].includes(r.status)?r.status:'Planned',state:r.state||'',location:r.location||'',latitude:csvNumber(r.latitude,'latitude',line,null),longitude:csvNumber(r.longitude,'longitude',line,null),partner:r.partner||'',lead:r.lead||'',budget:csvNumber(r.budget,'allocation',line),spent:csvNumber(r.spent,'expenditure',line),beneficiaries:csvNumber(r.beneficiaries,'participant count',line),programmeDate:r.programmeDate||'',impact:r.impact||''}});let count=0;for(const item of items){await addDoc(collection(db,'sports_programmes'),{...item,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),createdBy:currentUser.email,updatedBy:currentUser.email,imported:true});count++}await loadRecords();$('importMessage').textContent=`Imported ${count} programme record(s).`;toast(`Imported ${count} records`)}catch(e){$('importMessage').textContent='Import failed: '+e.message}}
+async function importCsv(file){try{const rows=parseCsv(await file.text());const items=rows.map((r,i)=>({r,line:i+1})).filter(x=>x.r.name).map(({r,line})=>{const section=SECTIONS.includes(r.section)?r.section:'CSR';const category=SECTION_TYPES[section].includes(OLD_TYPES[r.category]||r.category)?OLD_TYPES[r.category]||r.category:SECTION_TYPES[section][0];return {name:r.name,section,category,year:csvNumber(r.year,'year',line,2026),status:['Planned','Ongoing','Completed','On hold'].includes(r.status)?r.status:'Planned',state:r.state||'',location:r.location||'',latitude:csvNumber(r.latitude,'latitude',line,null),longitude:csvNumber(r.longitude,'longitude',line,null),partner:r.partner||'',lead:r.lead||'',budget:csvNumber(r.budget,'allocation',line),spent:csvNumber(r.spent,'expenditure',line),beneficiaries:csvNumber(r.beneficiaries,'participant count',line),programmeDate:r.programmeDate||'',impact:r.impact||''}});let count=0;for(const item of items){await addDoc(collection(db,'sports_programmes'),{...item,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),createdBy:currentUser.email,updatedBy:currentUser.email,imported:true});count++}await loadRecords();$('importMessage').textContent=`Imported ${count} programme record(s).`;toast(`Imported ${count} records`)}catch(e){$('importMessage').textContent='Import failed: '+e.message}}
 function bind(){
   $('loginBtn').addEventListener('click',()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>setupError(e.message)));
   $('logoutBtn').addEventListener('click',()=>signOut(auth));
-  $('addProjectBtn').addEventListener('click',()=>openForm(activeSection==='all'?{}:{section:activeSection}));
+  $('addProjectBtn').addEventListener('click',()=>openForm(activeSection==='all'?{}:{section:activeSection,category:activeSection==='CSR'&&activeType!=='all'?activeType:undefined}));
   $('closeDialog').addEventListener('click',()=>$('projectDialog').close());
   $('cancelDialog').addEventListener('click',()=>$('projectDialog').close());
   $('findLocationBtn').addEventListener('click',findLocation);
@@ -147,9 +179,9 @@ function bind(){
   $('section').addEventListener('change',()=>fillTypes($('section').value));
   ['yearFilter','stateFilter','sortBy','searchInput'].forEach(id=>$(id).addEventListener('input',render));
   $('statusFilter').addEventListener('input',()=>{activeStatus=$('statusFilter').value;render()});
-  $('sectionChips').addEventListener('click',e=>{const b=e.target.closest('[data-section]');if(b){activeSection=b.dataset.section;render()}});
+  $('sectionChips').addEventListener('click',e=>{const b=e.target.closest('[data-section]');if(b){activeSection=b.dataset.section;activeType='all';render()}});
   $('pipeLegend').addEventListener('click',e=>{const b=e.target.closest('[data-status]');if(b){activeStatus=activeStatus===b.dataset.status?'all':b.dataset.status;render()}});
-  $('resetFilters').addEventListener('click',()=>{activeSection=activeStatus='all';$('yearFilter').value=$('stateFilter').value='all';$('searchInput').value='';render()});
+  $('resetFilters').addEventListener('click',()=>{activeSection=activeStatus=activeType='all';$('yearFilter').value=$('stateFilter').value='all';$('searchInput').value='';render()});
   $('list').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b){selectedId=b.dataset.id;renderDetail()}});
   $('detail').addEventListener('click',async e=>{const act=e.target.dataset.act;if(!act)return;const r=records.find(x=>x.id===selectedId);
     if(act==='back'){selectedId=null;renderDetail()}

@@ -37,7 +37,7 @@ TNB Thunderstars; TNB Thunderbolts; National Team / Elite Hockey; School Hockey 
 TNB Golf Team; Golf Development; Golf Tournament / Event; Golf Sponsorship; Golf Facilities; Other Golf.
 
 ### Sports CSR
-Malaysia Hockey Confederation (MHC); Sekolah Angkat; Serahan Kayu Hoki; Golf CSR; Other Sports CSR.
+Malaysia Hockey Confederation (MHC); Sekolah Angkat Hoki; Serahan Kayu Hoki; Golf; Other Sport.
 
 ## 6. Historical data and FY2027
 - Use Programme Register → Add Programme for individual entries.
