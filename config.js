@@ -1,14 +1,13 @@
-// Replace these placeholders with your own Firebase Web App configuration.
-// Never put service-account credentials or private keys in this file.
+
 window.TNB_CSR_CONFIG = {
-  siteHost: 'YOUR-GITHUB-USERNAME.github.io',
-  repositoryName: 'tnb-sports-csr-dashboard',
+  siteHost: 'syedsyafiq12.github.io',
+  repositoryName: 'Sport-Management-dashboard',
   title: 'TNB Sport Management Dashboard',
   shortName: 'TNB SPORT MANAGEMENT',
   firebase: {
-    apiKey: 'YOUR_FIREBASE_API_KEY',
-    authDomain: 'YOUR_PROJECT_ID.firebaseapp.com',
-    projectId: 'YOUR_PROJECT_ID',
-    appId: 'YOUR_FIREBASE_APP_ID'
+    apiKey: 'AIzaSyARfM3jeRGP66FpP-QrW1yLjuVD1reslQQ',
+    authDomain: 'tnb-sport-management-dashboard.firebaseapp.com',
+    projectId: 'tnb-sport-management-dashboard',
+    appId: '1:922248576107:web:e2d30f8dd9a26ce852452e'
   }
 };
