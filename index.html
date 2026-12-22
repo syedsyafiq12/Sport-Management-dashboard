@@ -18,7 +18,7 @@
     <p id="importMessage" class="small muted"></p>
     <nav class="chips" id="sectionChips" aria-label="Sports sections"></nav>
     <div class="filters">
-      <select id="yearFilter" aria-label="Financial year"><option value="all">All years</option><option>2027</option><option>2026</option><option>2025</option><option>2024</option><option>2023</option><option>2022</option><option>2021</option><option>2020</option></select>
+      <select id="yearFilter" aria-label="Financial year"><option value="all">All years</option><option>2030</option><option>2029</option><option>2028</option><option>2027</option><option>2026</option><option>2025</option><option>2024</option></select>
       <select id="statusFilter" aria-label="Status"><option value="all">All statuses</option><option>Planned</option><option>Ongoing</option><option>Completed</option><option>On hold</option></select>
       <select id="stateFilter" aria-label="State"><option value="all">All states</option></select>
       <input id="searchInput" type="search" placeholder="Search programme, partner, location…" aria-label="Search">
@@ -44,7 +44,7 @@
     <label class="wide">Programme name *<input id="name" required maxlength="140" placeholder="e.g. TNB Thunderstars annual programme"></label>
     <label>Management section *<select id="section" required><option>Hockey</option><option>Golf</option><option>CSR</option></select></label>
     <label>Programme type *<select id="category" required></select></label>
-    <label>Financial year *<select id="year" required><option>2027</option><option>2026</option><option>2025</option><option>2024</option><option>2023</option><option>2022</option><option>2021</option><option>2020</option></select></label>
+    <label>Financial year *<select id="year" required><option>2030</option><option>2029</option><option>2028</option><option>2027</option><option>2026</option><option>2025</option><option>2024</option></select></label>
     <label>Status *<select id="status" required><option>Planned</option><option>Ongoing</option><option>Completed</option><option>On hold</option></select></label>
     <label>State / territory<select id="state"><option value="">Select state / territory</option><option>Johor</option><option>Kedah</option><option>Kelantan</option><option>Melaka</option><option>Negeri Sembilan</option><option>Pahang</option><option>Penang</option><option>Perak</option><option>Perlis</option><option>Sabah</option><option>Sarawak</option><option>Selangor</option><option>Terengganu</option><option>W.P. Kuala Lumpur</option><option>W.P. Putrajaya</option><option>W.P. Labuan</option></select></label><label>Location / venue<input id="location" placeholder="e.g. Stadium Hoki TNB, Bangi"></label>
     <div class="wide location-tools"><button type="button" class="btn ghost" id="findLocationBtn">⌖ Find location on map</button><span id="locationStatus" class="small muted">Search by venue and state, or click the map to place a pin.</span></div><div class="wide"><div id="locationPickerMap" class="picker-map"></div></div><label>Latitude<input id="latitude" type="number" step="any" placeholder="Auto-filled from map"></label><label>Longitude<input id="longitude" type="number" step="any" placeholder="Auto-filled from map"></label>
