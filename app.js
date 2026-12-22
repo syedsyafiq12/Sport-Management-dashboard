@@ -27,30 +27,47 @@ function init(){if(!validConfig()){setupError('Setup required: add your Firebase
 async function loadRecords(){const snap=await getDocs(collection(db,'sports_programmes'));records=snap.docs.map(d=>{const r={id:d.id,...d.data()};r.section=r.section||'CSR';r.category=OLD_TYPES[r.category]||r.category;return r});await loadBudgets();renderAll()}
 async function loadBudgets(){try{const s=await getDocs(collection(db,'sports_budgets'));budgets=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));budgetError=false}catch(e){console.error(e);budgets={};budgetError=true}}
 // built here so that an older cached index.html still works
+let showSubtopics=false;
 function ensureBudgetUi(){
   if($('budgetCard'))return;
-  const chips=document.createElement('div');chips.id='typeChips';chips.className='chips hidden';$('sectionChips').after(chips);
-  chips.addEventListener('click',e=>{const b=e.target.closest('[data-type]');if(b){activeType=b.dataset.type;render()}});
-  const card=document.createElement('section');card.id='budgetCard';card.className='card';$('kpis').before(card);
-  card.addEventListener('submit',saveBudgets);
+  const year=$('yearFilter');year.querySelector('[value="all"]')?.remove();year.value='2027';
+  [$('sectionChips'),$('kpis'),$('pipeBar')?.closest('.card'),document.querySelector('.lower')].forEach(el=>el?.classList.add('hidden'));
+  const card=document.createElement('section');card.id='budgetCard';card.className='overview';$('kpis').before(card);
+  card.addEventListener('click',e=>{
+    const t=e.target.closest('[data-act],[data-pillar],[data-type]');if(!t)return;
+    if(t.dataset.act==='budgets')return openBudgets();
+    if(t.dataset.act==='subtopics'){showSubtopics=!showSubtopics}
+    else if(t.dataset.type){const same=activeType===t.dataset.type;activeSection='CSR';activeType=same?'all':t.dataset.type}
+    else{activeSection=activeSection===t.dataset.pillar?'all':t.dataset.pillar;activeType='all'}
+    render();
+  });
+  const dialog=document.createElement('dialog');dialog.id='budgetDialog';document.body.append(dialog);
+  dialog.addEventListener('submit',saveBudgets);
+  dialog.addEventListener('click',e=>{if(e.target.dataset.act==='close')dialog.close()});
 }
-const budgetYear=()=>$('yearFilter').value==='all'?'2027':$('yearFilter').value;
+const budgetYear=()=>$('yearFilter').value;
+const planFor=year=>budgets[year]||DEFAULT_BUDGETS[year]||{};
+const total=(rows,k)=>rows.reduce((a,r)=>a+(Number(r[k])||0),0);
 function renderBudgets(){
   ensureBudgetUi();
-  const year=budgetYear(),saved=budgets[year],plan=saved||DEFAULT_BUDGETS[year]||{};
-  const total=(rows,k)=>rows.reduce((a,r)=>a+(Number(r[k])||0),0),inYear=records.filter(r=>String(r.year)===year);
-  const note=budgetError?'Budgets could not be loaded. Publish the latest firestore.rules in Firebase, then reload.':saved?'':'Not saved yet. Check the amounts, then click Save budgets.';
-  $('budgetCard').innerHTML=`<h2>Budget by pillar, FY${esc(year)}</h2><form><div class="budget-grid">${['Hockey','CSR','Golf'].map(s=>{const rows=inYear.filter(r=>r.section===s),b=Number(plan[s])||0,a=total(rows,'budget'),left=b-a;
-    const types=s==='CSR'?`<ul>${SECTION_TYPES.CSR.map(t=>`<li><span>${esc(t)}</span><b>${money(total(rows.filter(r=>r.category===t),'budget'))}</b></li>`).join('')}</ul>`:'';
-    return `<div class="budget-box"><label>${s} total budget (RM)<input name="${s}" type="number" min="0" step="0.01" value="${b}"></label><p>Allocated <b>${money(a)}</b><br>Remaining <b class="${left<0?'over-text':''}">${money(left)}</b><br>Spent <b>${money(total(rows,'spent'))}</b></p>${types}</div>`}).join('')}</div>
-    <div class="actions"><button type="submit" class="btn primary" ${budgetError?'disabled':''}>Save budgets</button><span class="small muted">${note}</span></div></form>`;
-  $('typeChips').classList.toggle('hidden',activeSection!=='CSR');
-  $('typeChips').innerHTML=['all',...SECTION_TYPES.CSR].map(t=>`<button class="chip" data-type="${esc(t)}" aria-pressed="${t===activeType}">${t==='all'?'All CSR':esc(t)}</button>`).join('');
+  const year=budgetYear(),plan=planFor(year),inYear=records.filter(r=>String(r.year)===year);
+  const all=SECTIONS.reduce((a,s)=>a+(Number(plan[s])||0),0),used=total(inYear,'budget');
+  const note=budgetError?'Budgets could not be loaded. Publish the latest firestore.rules in Firebase, then reload.':budgets[year]?'':'Budgets for this year are not saved yet. Click Edit budgets.';
+  const cards=['Hockey','CSR','Golf'].map(s=>{const rows=inYear.filter(r=>r.section===s),b=Number(plan[s])||0,a=total(rows,'budget'),left=b-a,pct=b?Math.round(a/b*100):0;
+    const subs=s!=='CSR'?'':`<button class="linkish" data-act="subtopics" aria-expanded="${showSubtopics}">${showSubtopics?'Hide':'View'} 5 subtopics</button>`+(showSubtopics?`<div class="subs">${SECTION_TYPES.CSR.map(t=>`<button data-type="${esc(t)}" aria-pressed="${activeSection==='CSR'&&activeType===t}"><span>${esc(t)}</span><b>${money(total(rows.filter(r=>r.category===t),'budget'))}</b></button>`).join('')}</div>`:'');
+    return `<article class="pillar ${activeSection===s?'on':''}"><button class="pillar-main" data-pillar="${s}" aria-pressed="${activeSection===s}"><span class="name">${s}</span><strong>${money(b)}</strong><span class="track"><i class="${left<0?'over':''}" style="width:${b?Math.min(100,pct):a?100:0}%"></i></span><span class="row"><span>${b?pct+'% allocated':'No budget set'}</span><span class="${left<0?'over-text':''}">${left<0?money(-left)+' over':money(left)+' left'}</span></span><span class="spent">Spent ${money(total(rows,'spent'))}</span></button>${subs}</article>`}).join('');
+  $('budgetCard').innerHTML=`<div class="overview-head"><div><h2>Budget overview, FY${esc(year)}</h2><p>Total ${money(all)} · Allocated ${money(used)} · Remaining ${money(all-used)}</p></div><button class="btn" data-act="budgets">Edit budgets</button></div>${note?`<p class="small muted">${note}</p>`:''}<div class="pillars">${cards}</div>`;
+}
+function openBudgets(){
+  if(budgetError)return toast('Publish the latest firestore.rules first');
+  const year=budgetYear(),plan=planFor(year),d=$('budgetDialog');
+  d.innerHTML=`<form class="budget-form"><h2>FY${esc(year)} budgets</h2>${['Hockey','CSR','Golf'].map(s=>`<label>${s} total budget (RM)<input name="${s}" type="number" min="0" step="0.01" required value="${Number(plan[s])||0}"></label>`).join('')}<div class="buttons"><button type="button" data-act="close">Cancel</button><button type="submit" class="save">Save budgets</button></div></form>`;
+  d.showModal();
 }
 async function saveBudgets(e){
   e.preventDefault();const year=budgetYear(),data={updatedAt:serverTimestamp(),updatedBy:currentUser.email};
   for(const s of SECTIONS){const n=Number(e.target.elements[s].value);if(!Number.isFinite(n)||n<0){toast('Enter a valid budget');return}data[s]=n}
-  try{await setDoc(doc(db,'sports_budgets',year),data);budgets[year]=data;renderBudgets();toast(`FY${year} budgets saved`)}catch(err){toast('Save failed: '+err.message)}
+  try{await setDoc(doc(db,'sports_budgets',year),data);budgets[year]=data;$('budgetDialog').close();renderBudgets();toast(`FY${year} budgets saved`)}catch(err){toast('Save failed: '+err.message)}
 }
 const STATUSES=['Planned','Ongoing','Completed','On hold'];
 function slug(s){return String(s||'').toLowerCase().replace(/\s+/g,'-')}
@@ -62,6 +79,7 @@ function renderAll(){
   render();
 }
 function render(){
+  ensureBudgetUi();
   $('statusFilter').value=activeStatus;
   renderBudgets();
   viewRows=filtered();
@@ -181,7 +199,7 @@ function bind(){
   $('statusFilter').addEventListener('input',()=>{activeStatus=$('statusFilter').value;render()});
   $('sectionChips').addEventListener('click',e=>{const b=e.target.closest('[data-section]');if(b){activeSection=b.dataset.section;activeType='all';render()}});
   $('pipeLegend').addEventListener('click',e=>{const b=e.target.closest('[data-status]');if(b){activeStatus=activeStatus===b.dataset.status?'all':b.dataset.status;render()}});
-  $('resetFilters').addEventListener('click',()=>{activeSection=activeStatus=activeType='all';$('yearFilter').value=$('stateFilter').value='all';$('searchInput').value='';render()});
+  $('resetFilters').addEventListener('click',()=>{activeSection=activeStatus=activeType='all';$('yearFilter').value='2027';$('stateFilter').value='all';$('searchInput').value='';render()});
   $('list').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b){selectedId=b.dataset.id;renderDetail()}});
   $('detail').addEventListener('click',async e=>{const act=e.target.dataset.act;if(!act)return;const r=records.find(x=>x.id===selectedId);
     if(act==='back'){selectedId=null;renderDetail()}
