@@ -8,7 +8,7 @@ service cloud.firestore {
         && request.auth.token.email in get(/databases/$(database)/documents/config/access).data.admins;
     }
     match /config/{document} {
-      allow read: if signedIn() && document == 'access';
+      allow get: if document == 'access' && isAdmin();
       allow write: if false;
     }
     match /sports_programmes/{programmeId} {
