@@ -9,30 +9,36 @@
 </head>
 <body>
   <div id="loginView" class="login-wrap"><div class="login-card"><div class="brand-mark">TNB</div><p class="eyebrow">SPORTS • PERFORMANCE • DEVELOPMENT</p><h1>TNB Sport<br>Management</h1><p class="muted">A central platform to manage TNB hockey, golf and sports CSR programmes, investment and impact.</p><button id="loginBtn" class="btn primary full">Continue with Google</button><p id="loginMessage" class="small muted">Sign in using an authorised administrator account.</p></div></div>
-  <div id="appView" class="app-shell hidden">
-    <aside class="sidebar"><div class="side-brand"><div class="brand-mark small-mark">TNB</div><div><strong>TNB SPORT</strong><span>MANAGEMENT DASHBOARD</span></div></div>
-      <div class="nav-label">MANAGEMENT</div>
-      <button class="nav-item active" data-page="overview">▦ <span>Executive overview</span></button>
-      <div class="nav-label section-label">SPORTS SECTIONS</div>
-      <button class="nav-item" data-page="hockey">🏑 <span>Hockey</span></button>
-      <button class="nav-item" data-page="golf">⛳ <span>Golf</span></button>
-      <button class="nav-item" data-page="csr">◆ <span>Sports CSR</span></button>
-      <div class="nav-label">DATA & REPORTING</div>
-      <button class="nav-item" data-page="projects">▤ <span>All programmes</span></button>
-      <button class="nav-item" data-page="reports">▥ <span>Reports & data</span></button>
-      <div class="side-bottom"><div class="secure-note">● Admin workspace<br><span>Authorised access only</span></div><button id="logoutBtn" class="nav-item">↪ <span>Sign out</span></button></div>
-    </aside>
-    <main class="main"><header class="topbar"><div><div class="eyebrow">TENAGA NASIONAL BERHAD</div><h2 id="pageTitle">Executive overview</h2></div><div class="user-chip"><div class="avatar" id="avatar">A</div><div><strong id="userName">Administrator</strong><span id="userEmail">Authorised user</span></div></div></header>
-      <section id="overviewPage" class="page"><div class="welcome-row"><div><h1>Sport management at a glance</h1><p class="muted">A consolidated view of TNB hockey, golf and sports CSR activities.</p></div><button class="btn primary" id="addProjectTop">＋ Add programme</button></div>
-        <div class="filter-row"><label>Financial year <select id="yearFilter"><option value="all">All years</option><option>2027</option><option>2026</option><option>2025</option><option>2024</option><option>2023</option><option>2022</option><option>2021</option><option>2020</option></select></label><label>Section <select id="sectionFilter"><option value="all">All sections</option><option>Hockey</option><option>Golf</option><option>CSR</option></select></label><button class="btn ghost" id="resetFilters">Reset filters</button><span class="live-pill" id="connectionStatus">● Connecting</span></div>
-        <div class="kpi-grid"><article class="kpi"><span>Total programmes</span><strong id="kpiProjects">0</strong><small>Registered initiatives</small></article><article class="kpi"><span>Total allocation</span><strong id="kpiBudget">RM 0</strong><small>Approved programme budget</small></article><article class="kpi"><span>Actual expenditure</span><strong id="kpiSpent">RM 0</strong><small>Recorded spending</small></article><article class="kpi"><span>Beneficiaries / participants</span><strong id="kpiBeneficiaries">0</strong><small>Reported reach</small></article></div>
-        <article class="panel map-panel"><div class="panel-head map-head"><div><h3>Programme locations across Malaysia</h3><p class="muted">Live locations from saved programme records. Select a pin to view programme details.</p></div><div class="map-legend"><span><i class="dot hockey-dot"></i> Hockey</span><span><i class="dot golf-dot"></i> Golf</span><span><i class="dot csr-dot"></i> Sports CSR</span></div></div><div id="programmeMap" role="region" aria-label="Map of TNB sports programme locations"></div><p id="mapMessage" class="map-message">Add a programme location and save its coordinates to display it on the map.</p></article>
-        <div class="content-grid"><article class="panel"><div class="panel-head"><div><h3>Portfolio by section</h3><p class="muted">Hockey, Golf and Sports CSR</p></div></div><div id="sectionChart" class="bar-chart empty-state">No programme data for this selection.</div></article><article class="panel"><div class="panel-head"><div><h3>Programme status</h3><p class="muted">Current delivery pipeline</p></div></div><div id="statusChart" class="status-list empty-state">No programme data for this selection.</div></article></div>
-        <article class="panel"><div class="panel-head"><div><h3>Latest programmes</h3><p class="muted">Recently added or updated initiatives</p></div><button class="text-btn" data-goto="projects">View all →</button></div><div class="table-wrap"><table><thead><tr><th>Programme</th><th>Section</th><th>Programme type</th><th>Year</th><th>Status</th><th>Allocation</th></tr></thead><tbody id="recentTable"><tr><td colspan="6" class="empty-state">No records yet. Add your first programme.</td></tr></tbody></table></div></article>
-      </section>
-      <section id="projectsPage" class="page hidden"><div class="welcome-row"><div><h1 id="registerHeading">All programmes</h1><p class="muted" id="registerDescription">Manage programmes across all TNB sport sections.</p></div><div class="button-group"><button class="btn ghost" id="exportBtn">↓ Export CSV</button><button class="btn primary" id="addProjectBtn">＋ Add programme</button></div></div><div class="filter-row"><input id="searchInput" class="search" placeholder="Search programme, partner, location…"><select id="listSection"><option value="all">All sections</option><option>Hockey</option><option>Golf</option><option>CSR</option></select><select id="listYear"><option value="all">All years</option><option>2027</option><option>2026</option><option>2025</option><option>2024</option><option>2023</option><option>2022</option><option>2021</option><option>2020</option></select><select id="listStatus"><option value="all">All statuses</option><option>Planned</option><option>Ongoing</option><option>Completed</option><option>On hold</option></select></div><article class="panel"><div class="table-wrap"><table><thead><tr><th>Programme</th><th>Section</th><th>Programme type</th><th>Financial year</th><th>Location</th><th>Status</th><th>Allocation</th><th></th></tr></thead><tbody id="projectsTable"><tr><td colspan="8" class="empty-state">No programme records.</td></tr></tbody></table></div></article></section>
-      <section id="reportsPage" class="page hidden"><div class="welcome-row"><div><h1>Reports & data</h1><p class="muted">Export programme, financial and impact records for management reporting.</p></div></div><div class="report-grid"><article class="panel report-card"><div class="report-icon">⇩</div><h3>Programme register export</h3><p class="muted">Export all programme records, sections, financial values, participant counts and delivery status to CSV for Excel.</p><button class="btn primary" id="exportAllBtn">Export all records</button></article><article class="panel report-card"><div class="report-icon">⇧</div><h3>Import historical records</h3><p class="muted">Import historical programme data using the CSV template. Existing records are not overwritten.</p><a class="text-btn" href="sample-import.csv" download>Download CSV template ↓</a><label class="btn ghost file-btn">Choose CSV file<input type="file" id="importFile" accept=".csv,text/csv" hidden></label><p id="importMessage" class="small muted"></p></article></div><div class="notice"><strong>Historical and FY2027 data</strong><p>Retain the original financial year for historical programmes. FY2027 programmes should be recorded separately. Do not relabel historical expenditure as FY2027 spending.</p></div></section>
-    </main>
+  <div id="appView" class="wrap hidden">
+    <header class="top">
+      <div><div class="eyebrow"><span class="sun"></span>TENAGA NASIONAL BERHAD</div><h1>TNB Sport Management Dashboard</h1><div class="sub">Hockey, golf and sports CSR <span id="connectionStatus">● Connecting</span></div></div>
+      <div class="actions"><div class="user-chip"><div class="avatar" id="avatar">A</div><div><strong id="userName">Administrator</strong><span id="userEmail">Authorised user</span></div></div>
+        <button class="btn" id="logoutBtn">Sign out</button><label class="btn">Import CSV<input type="file" id="importFile" accept=".csv,text/csv" hidden></label><a class="btn" href="sample-import.csv" download>CSV template</a><button class="btn" id="exportBtn">Export CSV</button><button class="btn primary" id="addProjectBtn">+ Add programme</button></div>
+    </header>
+    <p id="importMessage" class="small muted"></p>
+    <nav class="chips" id="sectionChips" aria-label="Sports sections"></nav>
+    <div class="filters">
+      <select id="yearFilter" aria-label="Financial year"><option value="all">All years</option><option>2027</option><option>2026</option><option>2025</option><option>2024</option><option>2023</option><option>2022</option><option>2021</option><option>2020</option></select>
+      <select id="statusFilter" aria-label="Status"><option value="all">All statuses</option><option>Planned</option><option>Ongoing</option><option>Completed</option><option>On hold</option></select>
+      <select id="stateFilter" aria-label="State"><option value="all">All states</option></select>
+      <input id="searchInput" type="search" placeholder="Search programme, partner, location…" aria-label="Search">
+      <button class="btn" id="resetFilters">Reset</button>
+    </div>
+    <section class="kpis" id="kpis" aria-label="Summary"></section>
+    <section class="card"><h2>Status pipeline</h2><div class="pipe-bar" id="pipeBar"></div><div class="pipe-legend" id="pipeLegend"></div></section>
+    <section class="split">
+      <div class="mapbox"><div id="programmeMap" role="region" aria-label="Map of programme locations"></div>
+        <div class="map-tools"><button class="btn small" id="viewPen">Peninsular</button><button class="btn small" id="viewAll">All Malaysia</button></div></div>
+      <aside class="side"><div class="side-head"><h2>Programmes <span id="listCount"></span></h2>
+          <select id="sortBy" aria-label="Sort list"><option value="updated">Recently updated</option><option value="value">Allocation, high to low</option><option value="name">Name A–Z</option><option value="status">Status</option><option value="state">State</option></select></div>
+        <div class="list" id="list"></div><div class="detail hidden" id="detail"></div></aside>
+    </section>
+    <p id="mapMessage" class="small muted"></p>
+    <section class="lower">
+      <div class="card"><h2>Allocation by state</h2><div class="bars" id="stateBars"></div></div>
+      <div class="card"><h2>Allocation by section</h2><div class="bars" id="sectionBars"></div></div>
+      <div class="card"><h2>Spending against allocation</h2><div class="bars" id="spendBars"></div></div>
+    </section>
   </div>
   <dialog id="projectDialog"><form id="projectForm" method="dialog"><div class="dialog-head"><div><div class="eyebrow">SPORT PROGRAMME RECORD</div><h2 id="dialogTitle">Add programme</h2></div><button type="button" class="close-btn" id="closeDialog">×</button></div><input type="hidden" id="recordId"><div class="form-grid">
     <label class="wide">Programme name *<input id="name" required maxlength="140" placeholder="e.g. TNB Thunderstars annual programme"></label>
