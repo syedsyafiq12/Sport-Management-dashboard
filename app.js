@@ -31,7 +31,10 @@ let showSubtopics=false;
 function ensureBudgetUi(){
   if($('budgetCard'))return;
   const year=$('yearFilter');year.querySelector('[value="all"]')?.remove();year.value='2027';
-  [$('sectionChips'),$('kpis'),$('pipeBar')?.closest('.card'),document.querySelector('.lower')].forEach(el=>el?.classList.add('hidden'));
+  [$('sectionChips'),$('budget').closest('label'),document.querySelector('.lower')].forEach(el=>el?.classList.add('hidden'));
+  const sort=$('sortBy').querySelector('[value="value"]');if(sort)sort.textContent='Expenditure, high to low';
+  const table=document.createElement('section');table.id='tableCard';table.className='card';$('mapMessage').after(table);
+  table.addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b){selectedId=b.dataset.id;renderDetail();$('detail').closest('.side').scrollIntoView({behavior:'smooth',block:'center'})}});
   const card=document.createElement('section');card.id='budgetCard';card.className='overview';$('kpis').before(card);
   card.addEventListener('click',e=>{
     const t=e.target.closest('[data-act],[data-pillar],[data-type]');if(!t)return;
@@ -51,12 +54,12 @@ const total=(rows,k)=>rows.reduce((a,r)=>a+(Number(r[k])||0),0);
 function renderBudgets(){
   ensureBudgetUi();
   const year=budgetYear(),plan=planFor(year),inYear=records.filter(r=>String(r.year)===year);
-  const all=SECTIONS.reduce((a,s)=>a+(Number(plan[s])||0),0),used=total(inYear,'budget');
+  const all=SECTIONS.reduce((a,s)=>a+(Number(plan[s])||0),0),used=total(inYear,'spent');
   const note=budgetError?'Budgets could not be loaded. Publish the latest firestore.rules in Firebase, then reload.':budgets[year]?'':'Budgets for this year are not saved yet. Click Edit budgets.';
-  const cards=['Hockey','CSR','Golf'].map(s=>{const rows=inYear.filter(r=>r.section===s),b=Number(plan[s])||0,a=total(rows,'budget'),left=b-a,pct=b?Math.round(a/b*100):0;
-    const subs=s!=='CSR'?'':`<button class="linkish" data-act="subtopics" aria-expanded="${showSubtopics}">${showSubtopics?'Hide':'View'} 5 subtopics</button>`+(showSubtopics?`<div class="subs">${SECTION_TYPES.CSR.map(t=>`<button data-type="${esc(t)}" aria-pressed="${activeSection==='CSR'&&activeType===t}"><span>${esc(t)}</span><b>${money(total(rows.filter(r=>r.category===t),'budget'))}</b></button>`).join('')}</div>`:'');
-    return `<article class="pillar ${activeSection===s?'on':''}"><button class="pillar-main" data-pillar="${s}" aria-pressed="${activeSection===s}"><span class="name">${s}</span><strong>${money(b)}</strong><span class="track"><i class="${left<0?'over':''}" style="width:${b?Math.min(100,pct):a?100:0}%"></i></span><span class="row"><span>${b?pct+'% allocated':'No budget set'}</span><span class="${left<0?'over-text':''}">${left<0?money(-left)+' over':money(left)+' left'}</span></span><span class="spent">Spent ${money(total(rows,'spent'))}</span></button>${subs}</article>`}).join('');
-  $('budgetCard').innerHTML=`<div class="overview-head"><div><h2>Budget overview, FY${esc(year)}</h2><p>Total ${money(all)} · Allocated ${money(used)} · Remaining ${money(all-used)}</p></div><button class="btn" data-act="budgets">Edit budgets</button></div>${note?`<p class="small muted">${note}</p>`:''}<div class="pillars">${cards}</div>`;
+  const cards=['Hockey','CSR','Golf'].map(s=>{const rows=inYear.filter(r=>r.section===s),b=Number(plan[s])||0,a=total(rows,'spent'),left=b-a,pct=b?Math.round(a/b*100):0;
+    const subs=s!=='CSR'?'':`<button class="linkish" data-act="subtopics" aria-expanded="${showSubtopics}">${showSubtopics?'Hide':'View'} 5 subtopics</button>`+(showSubtopics?`<div class="subs">${SECTION_TYPES.CSR.map(t=>`<button data-type="${esc(t)}" aria-pressed="${activeSection==='CSR'&&activeType===t}"><span>${esc(t)}</span><b>${money(total(rows.filter(r=>r.category===t),'spent'))}</b></button>`).join('')}</div>`:'');
+    return `<article class="pillar ${activeSection===s?'on':''}"><button class="pillar-main" data-pillar="${s}" aria-pressed="${activeSection===s}"><span class="name">${s}</span><strong>${money(b)}</strong><span class="track"><i class="${left<0?'over':''}" style="width:${b?Math.min(100,pct):a?100:0}%"></i></span><span class="row"><span>${b?pct+'% spent':'No budget set'}</span><span class="${left<0?'over-text':''}">${left<0?money(-left)+' over':money(left)+' left'}</span></span></button>${subs}</article>`}).join('');
+  $('budgetCard').innerHTML=`<div class="overview-head"><div><h2>Budget overview, FY${esc(year)}</h2><p>Total ${money(all)} · Spent ${money(used)} · Remaining ${money(all-used)}</p></div><button class="btn" data-act="budgets">Edit budgets</button></div>${note?`<p class="small muted">${note}</p>`:''}<div class="pillars">${cards}</div>`;
 }
 function openBudgets(){
   if(budgetError)return toast('Publish the latest firestore.rules first');
@@ -85,33 +88,27 @@ function render(){
   viewRows=filtered();
   const inSection=filtered('section'),inStatus=filtered('status');
   $('sectionChips').innerHTML=['all',...SECTIONS].map(s=>`<button class="chip" data-section="${s}" aria-pressed="${s===activeSection}">${s==='all'?'All sports':s} <span>${s==='all'?inSection.length:inSection.filter(r=>r.section===s).length}</span></button>`).join('');
-  const sum=k=>viewRows.reduce((a,r)=>a+(Number(r[k])||0),0),budget=sum('budget'),spent=sum('spent');
-  $('kpis').innerHTML=[['Programmes',viewRows.length.toLocaleString()],['Allocation',money(budget)],['Expenditure',money(spent)],['Balance',money(budget-spent)],['Utilisation',budget?Math.round(spent/budget*100)+'%':'—'],['Participants',sum('beneficiaries').toLocaleString()]].map(([l,v])=>`<div class="kpi"><span>${l}</span><strong>${v}</strong></div>`).join('');
+  $('kpis').innerHTML=[['Programmes',viewRows.length.toLocaleString()],['Participants',total(viewRows,'beneficiaries').toLocaleString()],['Expenditure',money(total(viewRows,'spent'))]].map(([l,v])=>`<div class="kpi"><span>${l}</span><strong>${v}</strong></div>`).join('');
   const counts=STATUSES.map(s=>({s,n:inStatus.filter(r=>r.status===s).length}));
   $('pipeBar').innerHTML=counts.filter(c=>c.n).map(c=>`<span class="${slug(c.s)}" style="flex:${c.n}" title="${c.s}: ${c.n}"></span>`).join('');
   $('pipeLegend').innerHTML=counts.map(c=>`<button data-status="${c.s}" aria-pressed="${c.s===activeStatus}"><i class="dot ${slug(c.s)}"></i>${c.s} <b>${c.n}</b></button>`).join('');
-  renderList();renderDetail();renderBars();renderProgrammeMap();
+  renderList();renderDetail();renderProgrammeTable();renderProgrammeMap();
 }
 function renderList(){
   const by=$('sortBy').value,text=k=>(a,b)=>String(a[k]||'').localeCompare(String(b[k]||''));
-  const order={updated:(a,b)=>(b.updatedAt?.seconds||0)-(a.updatedAt?.seconds||0),value:(a,b)=>(Number(b.budget)||0)-(Number(a.budget)||0),name:text('name'),status:(a,b)=>STATUSES.indexOf(a.status)-STATUSES.indexOf(b.status),state:text('state')}[by];
+  const order={updated:(a,b)=>(b.updatedAt?.seconds||0)-(a.updatedAt?.seconds||0),value:(a,b)=>(Number(b.spent)||0)-(Number(a.spent)||0),name:text('name'),status:(a,b)=>STATUSES.indexOf(a.status)-STATUSES.indexOf(b.status),state:text('state')}[by];
   $('listCount').textContent=`(${viewRows.length})`;
-  $('list').innerHTML=viewRows.length?[...viewRows].sort(order).map(r=>`<button class="item" data-id="${esc(r.id)}"><span class="nm">${esc(r.name)}</span><span class="val">${money(r.budget)}</span><span class="meta"><span class="pill"><i class="dot ${slug(r.status)}"></i>${esc(r.status)}</span>${esc(r.section)} · ${esc(r.year)}${r.state?' · '+esc(r.state):''}</span></button>`).join(''):'<p class="empty">No programmes match.</p>';
+  $('list').innerHTML=viewRows.length?[...viewRows].sort(order).map(r=>`<button class="item" data-id="${esc(r.id)}"><span class="nm">${esc(r.name)}</span><span class="val">${money(r.spent)}</span><span class="meta"><span class="pill"><i class="dot ${slug(r.status)}"></i>${esc(r.status)}</span>${esc(r.section)} · ${esc(r.year)}${r.state?' · '+esc(r.state):''}</span></button>`).join(''):'<p class="empty">No programmes match.</p>';
 }
 function renderDetail(){
   const r=viewRows.find(x=>x.id===selectedId);
   $('list').classList.toggle('hidden',!!r);$('detail').classList.toggle('hidden',!r);
   if(!r){selectedId=null;return}
-  const rows=[['Section',r.section],['Type',r.category],['Financial year',r.year],['Status',r.status],['Location',[r.location,r.state].filter(Boolean).join(', ')],['Partner',r.partner],['Lead',r.lead],['Allocation',money(r.budget)],['Expenditure',money(r.spent)],['Participants',r.beneficiaries],['Date',r.programmeDate],['Impact',r.impact]];
+  const rows=[['Section',r.section],['Type',r.category],['Financial year',r.year],['Status',r.status],['Location',[r.location,r.state].filter(Boolean).join(', ')],['Partner',r.partner],['Lead',r.lead],['Expenditure',money(r.spent)],['Participants',r.beneficiaries],['Date',r.programmeDate],['Impact',r.impact]];
   $('detail').innerHTML=`<button class="btn small" data-act="back">← Back to list</button><h3>${esc(r.name)}</h3><dl>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v||v===0?v:'—')}</dd>`).join('')}</dl><div class="actions"><button class="btn small primary" data-act="edit">Edit</button><button class="btn small danger" data-act="delete">Delete</button></div>`;
 }
-function bars(id,items){const max=Math.max(1,...items.map(x=>x.value));$(id).innerHTML=items.length?items.map(x=>`<div class="bar"><span>${esc(x.label)}</span><b>${x.text}</b><div class="track"><i style="width:${Math.min(100,x.value/max*100)}%"></i></div></div>`).join(''):'<p class="empty">No data.</p>'}
-function renderBars(){
-  const total=(rows,k)=>rows.reduce((a,r)=>a+(Number(r[k])||0),0);
-  const group=key=>[...new Set(viewRows.map(r=>r[key]||'Not set'))].map(label=>{const value=total(viewRows.filter(r=>(r[key]||'Not set')===label),'budget');return{label,value,text:money(value)}}).sort((a,b)=>b.value-a.value);
-  bars('stateBars',group('state'));bars('sectionBars',group('section'));
-  const spend=SECTIONS.map(s=>{const rows=viewRows.filter(r=>r.section===s),b=total(rows,'budget'),p=total(rows,'spent');return{s,b,p}}).filter(x=>x.b||x.p);
-  $('spendBars').innerHTML=spend.length?spend.map(x=>`<div class="bar"><span>${x.s}</span><b>${money(x.p)} of ${money(x.b)}</b><div class="track"><i class="${x.p>x.b?'over':''}" style="width:${x.b?Math.min(100,x.p/x.b*100):100}%"></i></div></div>`).join(''):'<p class="empty">No data.</p>';
+function renderProgrammeTable(){
+  $('tableCard').innerHTML=`<h2>Programmes and participants</h2><div class="table-wrap"><table><thead><tr><th>Programme</th><th>Pillar</th><th>Year</th><th>Status</th><th>Participants</th><th>Expenditure</th></tr></thead><tbody>${viewRows.length?viewRows.map(r=>`<tr><td><button class="name-link" data-id="${esc(r.id)}">${esc(r.name)}</button><span class="sub-cell">${esc(r.category||'')}</span></td><td>${esc(r.section)}</td><td>${esc(r.year)}</td><td><span class="pill"><i class="dot ${slug(r.status)}"></i>${esc(r.status)}</span></td><td>${(Number(r.beneficiaries)||0).toLocaleString()}</td><td>${money(r.spent)}</td></tr>`).join(''):'<tr><td colspan="6" class="empty">No programmes match.</td></tr>'}</tbody>${viewRows.length?`<tfoot><tr><th colspan="4">Total</th><th>${total(viewRows,'beneficiaries').toLocaleString()}</th><th>${money(total(viewRows,'spent'))}</th></tr></tfoot>`:''}</table></div>`;
 }
 function ensureProgrammeMap(){
   if(programmeMap || !window.L) return;
@@ -127,7 +124,7 @@ function renderProgrammeMap(){
   rows.forEach(r=>{
     const color=SECTION_COLORS[r.section]||'#64748b';
     const marker=L.circleMarker([Number(r.latitude),Number(r.longitude)],{radius:8,color:'#fff',weight:2,fillColor:color,fillOpacity:.95}).addTo(programmeMap);
-    marker.bindPopup(`<strong>${esc(r.name)}</strong><br>${esc(r.section)} · ${esc(r.category||'')}<br>${esc([r.location,r.state].filter(Boolean).join(', '))}<br>Status: ${esc(r.status||'—')}<br>Allocation: ${money(r.budget)}<br><a href="https://www.google.com/maps?q=${encodeURIComponent(r.latitude+','+r.longitude)}" target="_blank" rel="noopener">Open directions ↗</a>`);
+    marker.bindPopup(`<strong>${esc(r.name)}</strong><br>${esc(r.section)} · ${esc(r.category||'')}<br>${esc([r.location,r.state].filter(Boolean).join(', '))}<br>Status: ${esc(r.status||'—')}<br>Expenditure: ${money(r.spent)}<br><a href="https://www.google.com/maps?q=${encodeURIComponent(r.latitude+','+r.longitude)}" target="_blank" rel="noopener">Open directions ↗</a>`);
     marker.on('click',()=>{selectedId=r.id;renderDetail()});
     mapMarkers.push(marker);
   });
