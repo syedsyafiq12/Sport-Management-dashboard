@@ -52,3 +52,12 @@ Malaysia Hockey Confederation (MHC); Sekolah Angkat; Serahan Kayu Hoki; Golf CSR
 - GitHub Pages is static hosting and may require a public repository on a free plan. Keep confidential CSR / athlete data out of source control.
 - Before production use, TNB IT/security should approve hosting, data classification, retention, backup, audit requirements, identity policy and Firebase ownership.
 - This version provides basic created/updated metadata but is not an immutable audit system or multi-level approval workflow.
+
+
+## 8. Automatic programme mapping (Leaflet + OpenStreetMap)
+- The Executive Overview includes a Malaysia map. It plots records only when both `latitude` and `longitude` are saved.
+- When adding/editing a programme, enter a venue and state, then select **Find location on map**. Alternatively, click the map to place a pin and drag it to refine the location.
+- Save the programme. Its coordinates are stored in the existing `sports_programmes` document and the overview map refreshes automatically.
+- Map pins are colour-coded by Hockey, Golf and Sports CSR. The year and section filters also filter map pins.
+- OpenStreetMap tiles and Nominatim search are third-party services. Nominatim search is user-initiated; for high-volume production use, consider an approved geocoding provider or self-hosted service.
+- Existing records without coordinates remain intact and will not appear on the map until edited and geolocated. No existing Firebase records are overwritten by this code update.
