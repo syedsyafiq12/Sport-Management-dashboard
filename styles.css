@@ -64,3 +64,7 @@ body{background:#f4f6f5}
 .field-error{display:block;color:#cf3b3b;margin-top:4px}#projectForm .invalid{border-color:#cf3b3b}
 #dupWarning{grid-column:1/-1;border:1px solid #e0a800;background:#fff8e1;border-radius:8px;padding:12px;margin:12px 0}#dupWarning p{margin:6px 0}#dupWarning div{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}#dupWarning button{border:1px solid #d9e0dc;background:#fff;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
 .docs-head{margin:14px 0 4px}.doc-row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #d9e0dc}.doc-row a{color:#2563c9}.doc-row .missing{color:#8a6100}
+.pickers{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}.pickers select{border:1px solid #d9e0dc;border-radius:8px;padding:6px 10px;font:inherit;width:auto;margin:0}
+#reportView table.compare td+td,#reportView table.compare th+th{text-align:right}#reportView table.compare .subline td{color:#5d6b64}#reportView table.compare .subline td:first-child{padding-left:20px}
+@media print{.pickers{display:none}}
+@media(max-width:560px){#reportView table.compare{table-layout:fixed;font-size:.75rem}#reportView table.compare td,#reportView table.compare th{padding:3px;overflow-wrap:anywhere}#reportView table.compare th:first-child{width:34%}.report-tools{flex-wrap:wrap}}

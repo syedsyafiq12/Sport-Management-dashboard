@@ -40,6 +40,7 @@ function ensureBudgetUi(){
   pending.addEventListener('click',e=>{const t=e.target.closest('[data-id],[data-act]');if(!t)return;if(t.dataset.act){showAllPending=!showAllPending;renderPending()}else{selectedId=t.dataset.id;renderDetail();$('detail').closest('.side').scrollIntoView({behavior:'smooth',block:'center'})}});
   const report=document.createElement('button');report.type='button';report.id='reportBtn';report.className='btn';report.textContent='Management report';report.addEventListener('click',openReport);$('addProjectBtn').before(report);
   const backup=document.createElement('button');backup.type='button';backup.id='backupBtn';backup.className='btn';backup.textContent='Full backup (Excel)';backup.addEventListener('click',fullBackup);report.before(backup);
+  const compare=document.createElement('button');compare.type='button';compare.id='compareBtn';compare.className='btn';compare.textContent='Compare years';compare.addEventListener('click',openComparison);report.before(compare);
   $('projectForm').addEventListener('input',()=>{if($('dupWarning')||document.querySelector('#projectForm .field-error'))clearFormChecks()});
   card.addEventListener('click',e=>{
     const t=e.target.closest('[data-act],[data-pillar],[data-type]');if(!t)return;
@@ -157,12 +158,34 @@ function renderPending(){
   const items=pendingItems(viewRows),shown=showAllPending?items:items.slice(0,3);
   $('pendingCard').innerHTML=`<h2>Pending action (${items.length})</h2>${shown.map(x=>`<button class="pending-row" data-id="${esc(x.r.id)}"><span><b>${esc(x.r.name)}</b><span class="${x.tone}">${x.label}</span></span><span>${x.when}</span></button>`).join('')||'<p class="empty">Nothing is waiting for action.</p>'}${items.length>3?`<button class="more" data-act="all">${showAllPending?'Show less':'View all '+items.length}</button>`:''}`;
 }
+function getView(){
+  let view=$('reportView');if(view)return view;
+  view=document.createElement('div');view.id='reportView';document.body.append(view);
+  view.addEventListener('click',e=>{const act=e.target.dataset.act;if(act==='print')window.print();if(act==='close')document.body.classList.remove('reporting')});
+  view.addEventListener('change',e=>{if(e.target.dataset.year)drawComparison($('yearA').value,$('yearB').value)});
+  return view;
+}
+function openComparison(){
+  const a=Number(budgetYear()),b=a>2024?a-1:a+1;
+  drawComparison(String(a),String(b));
+  document.body.classList.add('reporting');window.scrollTo(0,0);
+}
+function drawComparison(a,b){
+  const years=[2030,2029,2028,2027,2026,2025,2024].map(String);
+  const select=(id,label,value)=>`<label>${label} <select id="${id}" data-year="1">${years.map(y=>`<option${y===value?' selected':''}>${y}</option>`).join('')}</select></label>`;
+  const A=records.filter(r=>String(r.year)===a),B=records.filter(r=>String(r.year)===b);
+  const line=(label,fn,format,sub)=>{const x=fn(A),y=fn(B),pct=y?Math.round((x-y)/y*100):null;return `<tr${sub?' class="subline"':''}><td>${esc(label)}</td><td>${format(x)}</td><td>${format(y)}</td><td>${pct===null?'—':(pct>0?'+':'')+pct+'%'}</td></tr>`};
+  const count=n=>n.toLocaleString(),spent=filter=>rows=>total(rows.filter(filter),'spent');
+  const empty=[...new Set([[a,A],[b,B]].filter(x=>!x[1].length).map(x=>'FY'+x[0]))];
+  const body=empty.length?`<p>No programmes recorded for ${empty.join(' or ')}. Choose another year.</p>`:`<table class="compare"><thead><tr><th></th><th>FY${a}</th><th>FY${b}</th><th>Change</th></tr></thead><tbody>${line('Expenditure',spent(()=>true),money)}${line('Programmes',r=>r.length,count)}${line('Participants',r=>total(r,'beneficiaries'),count)}${['Hockey','CSR','Golf'].map(s=>line(s+' expenditure',spent(r=>r.section===s),money)+(s==='CSR'?SECTION_TYPES.CSR.map(t=>line(t,spent(r=>r.section==='CSR'&&r.category===t),money,true)).join(''):'')).join('')}</tbody></table><p class="muted">Change is FY${a} against FY${b}.</p>`;
+  getView().innerHTML=`<div class="report-tools"><button data-act="close">Back to dashboard</button><button data-act="print">Print or save as PDF</button></div><h1>Compare years: FY${a} and FY${b}</h1><p>TNB Sport Management · Prepared ${todayText()}</p><div class="pickers">${select('yearA','Year',a)}${select('yearB','compared with',b)}</div>${body}`;
+}
 function openReport(){
   const year=budgetYear(),rows=records.filter(r=>String(r.year)===year),plan=planFor(year),items=pendingItems(rows);
   const table=(title,head,body)=>`<h2>${title}</h2><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${body.map(line=>`<tr>${line.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   const grouped=(names,keyOf)=>names.map(name=>{const x=rows.filter(r=>keyOf(r)===name);return[name,x.length,money(total(x,'spent'))]});
   const sum=SECTIONS.reduce((a,s)=>a+(Number(plan[s])||0),0),spent=total(rows,'spent');
-  let view=$('reportView');if(!view){view=document.createElement('div');view.id='reportView';document.body.append(view);view.addEventListener('click',e=>{const act=e.target.dataset.act;if(act==='print')window.print();if(act==='close')document.body.classList.remove('reporting')})}
+  const view=getView();
   view.innerHTML=`<div class="report-tools"><button data-act="close">Close</button><button data-act="print">Print or save as PDF</button></div><h1>Management report, FY${esc(year)}</h1><p>TNB Sport Management · Prepared ${todayText()}</p><p><b>${rows.length}</b> programmes · <b>${total(rows,'beneficiaries').toLocaleString()}</b> participants · <b>${money(spent)}</b> spent</p>`
     +table('Budget and spending',['Pillar','Budget','Spent','Remaining'],[...['Hockey','CSR','Golf'].map(s=>{const p=total(rows.filter(r=>r.section===s),'spent'),b=Number(plan[s])||0;return[s,money(b),money(p),money(b-p)]}),['<b>Total</b>',`<b>${money(sum)}</b>`,`<b>${money(spent)}</b>`,`<b>${money(sum-spent)}</b>`]])
     +table('Programme status',['Status','Programmes','Expenditure'],grouped(STATUSES,r=>r.status))
@@ -175,7 +198,6 @@ let allowDuplicate=false;
 function clearFormChecks(){$('projectForm').querySelectorAll('.field-error').forEach(e=>e.remove());$('projectForm').querySelectorAll('.invalid').forEach(e=>e.classList.remove('invalid'));$('dupWarning')?.remove()}
 function missingFields(data){
   const need=DOC_KEYS.filter(k=>data[k]&&!safeLink(data[k])).map(k=>[k,'Paste a link that starts with https://']);
-  if(data.nposStatus==='Submitted'){if(!data.nposNo)need.push(['nposNo','Enter the NPOS no.']);if(!data.nposSubmissionDate)need.push(['nposSubmissionDate','Enter the submission date'])}
   if(data.paymentStatus&&!data.clearanceDate)need.push(['clearanceDate','Enter the clearance date']);
   return need;
 }
