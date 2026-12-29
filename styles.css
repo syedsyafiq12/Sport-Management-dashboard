@@ -68,3 +68,9 @@ body{background:#f4f6f5}
 #reportView table.compare td+td,#reportView table.compare th+th{text-align:right}#reportView table.compare .subline td{color:#5d6b64}#reportView table.compare .subline td:first-child{padding-left:20px}
 @media print{.pickers{display:none}}
 @media(max-width:560px){#reportView table.compare{table-layout:fixed;font-size:.75rem}#reportView table.compare td,#reportView table.compare th{padding:3px;overflow-wrap:anywhere}#reportView table.compare th:first-child{width:34%}.report-tools{flex-wrap:wrap}}
+
+#viewTabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin:0 0 14px}#viewTabs button{border:0;border-bottom:3px solid transparent;background:none;padding:10px 14px;font:600 14px 'DM Sans';color:var(--muted);cursor:pointer}#viewTabs button[aria-pressed="true"]{color:var(--navy);border-bottom-color:#2563c9}
+#compareView{display:none}#appView.comparing>#compareView{display:block}#appView.comparing>:not(header,#viewTabs,#compareView,#importMessage){display:none!important}
+#compareView .card{margin-bottom:14px}.cmp-item{margin:12px 0}.cmp-item.sub{padding-left:18px;color:var(--muted)}.cmp-head{display:flex;justify-content:space-between;gap:10px;font-weight:700;margin-bottom:3px}.cmp-item.sub .cmp-head{font-weight:500}
+.cmp-bar{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(96px,auto);gap:8px;align-items:center;font-size:12px}.cmp-bar b{text-align:right;font-weight:500}.cmp-track i{display:block;height:9px;border-radius:5px}.cmp-item.sub .cmp-track i{height:6px}.cmp-track i.now{background:#2563c9}.cmp-track i.then{background:#a7a7a7}
+@media print{.cmp-page{break-before:page}}
