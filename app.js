@@ -6,7 +6,7 @@ const C = window.TNB_CSR_CONFIG;
 const SECTION_TYPES = {
   Hockey: ['TNB Thunderstars','TNB Thunderbolts','National Team / Elite Hockey','School Hockey Development','Hockey Equipment & Facilities','Hockey Events & Competitions','Other Hockey'],
   Golf: ['TNB Golf Team','Golf Development','Golf Tournament / Event','Golf Sponsorship','Golf Facilities','Other Golf'],
-  CSR: ['Malaysia Hockey Confederation (MHC)','Sekolah Angkat Hoki','Serahan Kayu Hoki','Golf','Other Sport']
+  CSR: ['Hockey','Malaysia Hockey Confederation (MHC)','Sekolah Angkat Hoki','Serahan Kayu Hoki','Golf','Other Sport']
 };
 const SECTIONS = Object.keys(SECTION_TYPES);
 // names used before the CSR subtopics were renamed
@@ -60,7 +60,7 @@ function renderBudgets(){
   const all=SECTIONS.reduce((a,s)=>a+(Number(plan[s])||0),0),used=total(inYear,'spent');
   const note=budgetError?'Budgets could not be loaded. Publish the latest firestore.rules in Firebase, then reload.':budgets[year]?'':'Budgets for this year are not saved yet. Click Edit budgets.';
   const cards=['Hockey','CSR','Golf'].map(s=>{const rows=inYear.filter(r=>r.section===s),b=Number(plan[s])||0,a=total(rows,'spent'),left=b-a,pct=b?Math.round(a/b*100):0;
-    const subs=s!=='CSR'?'':`<button class="linkish" data-act="subtopics" aria-expanded="${showSubtopics}">${showSubtopics?'Hide':'View'} 5 subtopics</button>`+(showSubtopics?`<div class="subs">${SECTION_TYPES.CSR.map(t=>`<button data-type="${esc(t)}" aria-pressed="${activeSection==='CSR'&&activeType===t}"><span>${esc(t)}</span><b>${money(total(rows.filter(r=>r.category===t),'spent'))}</b></button>`).join('')}</div>`:'');
+    const subs=s!=='CSR'?'':`<button class="linkish" data-act="subtopics" aria-expanded="${showSubtopics}">${showSubtopics?'Hide':'View'} ${SECTION_TYPES.CSR.length} subtopics</button>`+(showSubtopics?`<div class="subs">${SECTION_TYPES.CSR.map(t=>`<button data-type="${esc(t)}" aria-pressed="${activeSection==='CSR'&&activeType===t}"><span>${esc(t)}</span><b>${money(total(rows.filter(r=>r.category===t),'spent'))}</b></button>`).join('')}</div>`:'');
     return `<article class="pillar ${activeSection===s?'on':''}"><button class="pillar-main" data-pillar="${s}" aria-pressed="${activeSection===s}"><span class="name">${s}</span><strong>${money(b)}</strong><span class="track"><i class="${left<0?'over':''}" style="width:${b?Math.min(100,pct):a?100:0}%"></i></span><span class="row"><span>${b?pct+'% spent':'No budget set'}</span><span class="${left<0?'over-text':''}">${left<0?money(-left)+' over':money(left)+' left'}</span></span></button>${subs}</article>`}).join('');
   $('budgetCard').innerHTML=`<div class="overview-head"><div><h2>Budget overview, FY${esc(year)}</h2><p>Total ${money(all)} · Spent ${money(used)} · Remaining ${money(all-used)}</p></div><button class="btn" data-act="budgets">Edit budgets</button></div>${note?`<p class="small muted">${note}</p>`:''}<div class="pillars">${cards}</div>`;
 }
