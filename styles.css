@@ -61,3 +61,5 @@ body{background:#f4f6f5}
 #reportView h1{font-size:1.4rem;margin:0}#reportView h2{font-size:1rem;margin:14px 0 4px}#reportView p{margin:4px 0}#reportView table{width:100%;border-collapse:collapse;font-size:.85rem}#reportView th,#reportView td{text-align:left;padding:3px 6px;border-bottom:1px solid #d9e0dc}
 .report-tools{display:flex;justify-content:flex-end;gap:8px;margin-bottom:12px}.report-tools button{border:1px solid #d9e0dc;background:#fff;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
 @media print{@page{size:A4;margin:12mm}.report-tools{display:none}body.reporting{background:#fff}body.reporting>#reportView{padding:0}}
+.field-error{display:block;color:#cf3b3b;margin-top:4px}#projectForm .invalid{border-color:#cf3b3b}
+#dupWarning{grid-column:1/-1;border:1px solid #e0a800;background:#fff8e1;border-radius:8px;padding:12px;margin:12px 0}#dupWarning p{margin:6px 0}#dupWarning div{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}#dupWarning button{border:1px solid #d9e0dc;background:#fff;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
