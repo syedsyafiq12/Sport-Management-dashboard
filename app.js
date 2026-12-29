@@ -232,7 +232,6 @@ let allowDuplicate=false;
 function clearFormChecks(){$('projectForm').querySelectorAll('.field-error').forEach(e=>e.remove());$('projectForm').querySelectorAll('.invalid').forEach(e=>e.classList.remove('invalid'));$('dupWarning')?.remove()}
 function missingFields(data){
   const need=DOC_KEYS.filter(k=>data[k]&&!safeLink(data[k])).map(k=>[k,'Paste a link that starts with https://']);
-  if(data.paymentStatus&&!data.clearanceDate)need.push(['clearanceDate','Enter the clearance date']);
   return need;
 }
 function duplicateReasons(data,id){
