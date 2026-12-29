@@ -39,6 +39,8 @@ function ensureBudgetUi(){
   const pending=document.createElement('section');pending.id='pendingCard';pending.className='card';card.before(pending);
   pending.addEventListener('click',e=>{const t=e.target.closest('[data-id],[data-act]');if(!t)return;if(t.dataset.act){showAllPending=!showAllPending;renderPending()}else{selectedId=t.dataset.id;renderDetail();$('detail').closest('.side').scrollIntoView({behavior:'smooth',block:'center'})}});
   const report=document.createElement('button');report.type='button';report.id='reportBtn';report.className='btn';report.textContent='Management report';report.addEventListener('click',openReport);$('addProjectBtn').before(report);
+  const backup=document.createElement('button');backup.type='button';backup.id='backupBtn';backup.className='btn';backup.textContent='Full backup (Excel)';backup.addEventListener('click',fullBackup);report.before(backup);
+  $('projectForm').addEventListener('input',()=>{if($('dupWarning')||document.querySelector('#projectForm .field-error'))clearFormChecks()});
   card.addEventListener('click',e=>{
     const t=e.target.closest('[data-act],[data-pillar],[data-type]');if(!t)return;
     if(t.dataset.act==='budgets')return openBudgets();
@@ -166,6 +168,53 @@ function openReport(){
     +table(`Needs attention (${items.length})`,['Programme','Action','Waiting'],items.slice(0,5).map(x=>[esc(x.r.name),x.label,x.when]));
   document.body.classList.add('reporting');window.scrollTo(0,0);
 }
+let allowDuplicate=false;
+function clearFormChecks(){$('projectForm').querySelectorAll('.field-error').forEach(e=>e.remove());$('projectForm').querySelectorAll('.invalid').forEach(e=>e.classList.remove('invalid'));$('dupWarning')?.remove()}
+function missingFields(data){
+  const need=[];
+  if(data.nposStatus==='Submitted'){if(!data.nposNo)need.push(['nposNo','Enter the NPOS no.']);if(!data.nposSubmissionDate)need.push(['nposSubmissionDate','Enter the submission date'])}
+  if(data.paymentStatus&&!data.clearanceDate)need.push(['clearanceDate','Enter the clearance date']);
+  return need;
+}
+function duplicateReasons(data,id){
+  const same=v=>String(v||'').trim().toLowerCase(),others=records.filter(r=>r.id!==id),reasons=[];
+  const twin=others.find(r=>same(r.name)===same(data.name)&&Number(r.year)===data.year&&(Number(r.spent)||0)===data.spent);
+  if(twin)reasons.push(`${twin.name} · ${twin.year} · ${money(twin.spent)} already exists.`);
+  const npos=data.nposNo&&others.find(r=>same(r.nposNo)===same(data.nposNo));
+  if(npos)reasons.push(`NPOS no. ${data.nposNo} is already used by ${npos.name} (FY${npos.year}).`);
+  return reasons;
+}
+// returns true when the record is ready to be saved
+function checkForm(data,id){
+  clearFormChecks();$('formMessage').textContent='';
+  const need=missingFields(data);
+  if(need.length){need.forEach(([field,text])=>{$(field).classList.add('invalid');$(field).insertAdjacentHTML('afterend',`<small class="field-error">${text}</small>`)});$('formMessage').textContent='Fill in the highlighted fields.';$(need[0][0]).focus();return false}
+  const reasons=allowDuplicate?[]:duplicateReasons(data,id);
+  allowDuplicate=false;
+  if(!reasons.length)return true;
+  $('formMessage').insertAdjacentHTML('beforebegin',`<div id="dupWarning" role="alert"><b>Possible duplicate</b>${reasons.map(x=>`<p>${esc(x)}</p>`).join('')}<div><button type="button" data-act="back">Go back and check</button><button type="button" data-act="anyway">Save anyway</button></div></div>`);
+  $('dupWarning').addEventListener('click',e=>{const act=e.target.dataset.act;if(act==='back')$('dupWarning').remove();if(act==='anyway'){allowDuplicate=true;$('projectForm').requestSubmit()}});
+  $('dupWarning').scrollIntoView({block:'center'});
+  return false;
+}
+const loadScript=src=>new Promise((ok,fail)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();fail(new Error('The Excel tool could not be loaded. Check your internet connection.'))};document.head.append(s)});
+async function fullBackup(){
+  const button=$('backupBtn');button.disabled=true;
+  try{
+    await loadRecords();
+    if(budgetError)throw new Error('Budgets could not be loaded, so the backup was not created.');
+    if(!window.XLSX)await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+    const known=['name','section','category','year','status','state','location','latitude','longitude','partner','lead','budget','spent','beneficiaries','programmeDate','impact',...NPOS_KEYS,...APPLICANT_KEYS,'createdBy','createdAt','updatedBy','updatedAt'];
+    const cols=[...known,...new Set(records.flatMap(r=>Object.keys(r)).filter(k=>!known.includes(k)))];
+    const cell=v=>v&&typeof v==='object'&&v.seconds?new Date(v.seconds*1000).toISOString():v??'';
+    const book=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([cols,...records.map(r=>cols.map(k=>cell(r[k])))]),'Programmes');
+    XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['year',...SECTIONS,'updatedBy'],...Object.keys(budgets).sort().map(y=>[Number(y),...SECTIONS.map(s=>Number(budgets[y][s])||0),budgets[y].updatedBy||''])]),'Budgets');
+    XLSX.writeFile(book,`TNB_Sport_Backup_${todayText()}.xlsx`);
+    toast('Backup downloaded');
+  }catch(e){console.error(e);toast('Backup failed: '+e.message)}
+  finally{button.disabled=false}
+}
 function ensureProgrammeMap(){
   if(programmeMap || !window.L) return;
   programmeMap=L.map('programmeMap',{scrollWheelZoom:false}).setView([4.2105,101.9758],6);
@@ -215,8 +264,8 @@ async function findLocation(){
   finally{$('findLocationBtn').disabled=false}
 }
 function fillTypes(section,selected=''){const options=SECTION_TYPES[section]||SECTION_TYPES.CSR;$('category').innerHTML=options.map(v=>`<option${v===selected?' selected':''}>${esc(v)}</option>`).join('')}
-function openForm(r={}){ensureNposFields();$('projectForm').reset();APPLICANT_KEYS.forEach(k=>{$(k).value=r[k]||(k==='tax'?'No':'')});$('approval').value=r.approval||'';$('nposStatus').value=r.nposStatus||'Not submitted';$('nposNo').value=r.nposNo||'';$('nposPaymentDate').value=r.nposPaymentDate||'';$('paymentStatus').value=r.paymentStatus||'';$('clearanceDate').value=r.clearanceDate||'';$('recordId').value=r.id||'';$('dialogTitle').textContent=r.id?'Edit programme':'Add programme';$('name').value=r.name||'';$('section').value=r.section||'Hockey';fillTypes($('section').value,r.category||SECTION_TYPES[$('section').value][0]);const year=String(r.year||'2027');$('year').querySelectorAll('[data-old]').forEach(o=>o.remove());if(![...$('year').options].some(o=>o.value===year)){const o=new Option(year,year);o.dataset.old='1';$('year').add(o)}$('year').value=year;$('status').value=r.status||'Planned';$('state').value=r.state||'';$('location').value=r.location||'';$('latitude').value=r.latitude??'';$('longitude').value=r.longitude??'';$('locationStatus').textContent='Search by venue and state, or click the map to place a pin.';$('partner').value=r.partner||'';$('lead').value=r.lead||'';$('budget').value=r.budget??0;$('spent').value=r.spent??0;$('beneficiaries').value=r.beneficiaries??0;$('programmeDate').value=r.programmeDate||'';$('impact').value=r.impact||'';$('formMessage').textContent='';$('projectDialog').showModal();initPickerMap()}
-async function saveRecord(e){e.preventDefault();const id=$('recordId').value;const data={name:$('name').value.trim(),section:$('section').value,category:$('category').value,year:Number($('year').value),status:$('status').value,state:$('state').value.trim(),location:$('location').value.trim(),latitude:$('latitude').value===''?null:Number($('latitude').value),longitude:$('longitude').value===''?null:Number($('longitude').value),partner:$('partner').value.trim(),lead:$('lead').value.trim(),budget:Number($('budget').value)||0,spent:Number($('spent').value)||0,beneficiaries:Number($('beneficiaries').value)||0,programmeDate:$('programmeDate').value,impact:$('impact').value.trim(),...Object.fromEntries(APPLICANT_KEYS.map(k=>[k,$(k).value.trim()])),approval:$('approval').value,nposStatus:$('nposStatus').value,nposNo:$('nposNo').value.trim(),nposPaymentDate:$('nposPaymentDate').value,paymentStatus:$('paymentStatus').value,clearanceDate:$('clearanceDate').value,updatedAt:serverTimestamp(),updatedBy:currentUser.email};if(!data.name){$('formMessage').textContent='Programme name is required.';return}try{if(id)await updateDoc(doc(db,'sports_programmes',id),data);else await addDoc(collection(db,'sports_programmes'),{...data,createdAt:serverTimestamp(),createdBy:currentUser.email});$('projectDialog').close();await loadRecords();toast(id?'Programme updated':'Programme added')}catch(err){console.error(err);$('formMessage').textContent='Save failed: '+err.message}}
+function openForm(r={}){ensureNposFields();clearFormChecks();allowDuplicate=false;$('projectForm').reset();APPLICANT_KEYS.forEach(k=>{$(k).value=r[k]||(k==='tax'?'No':'')});$('approval').value=r.approval||'';$('nposStatus').value=r.nposStatus||'Not submitted';$('nposNo').value=r.nposNo||'';$('nposPaymentDate').value=r.nposPaymentDate||'';$('paymentStatus').value=r.paymentStatus||'';$('clearanceDate').value=r.clearanceDate||'';$('recordId').value=r.id||'';$('dialogTitle').textContent=r.id?'Edit programme':'Add programme';$('name').value=r.name||'';$('section').value=r.section||'Hockey';fillTypes($('section').value,r.category||SECTION_TYPES[$('section').value][0]);const year=String(r.year||'2027');$('year').querySelectorAll('[data-old]').forEach(o=>o.remove());if(![...$('year').options].some(o=>o.value===year)){const o=new Option(year,year);o.dataset.old='1';$('year').add(o)}$('year').value=year;$('status').value=r.status||'Planned';$('state').value=r.state||'';$('location').value=r.location||'';$('latitude').value=r.latitude??'';$('longitude').value=r.longitude??'';$('locationStatus').textContent='Search by venue and state, or click the map to place a pin.';$('partner').value=r.partner||'';$('lead').value=r.lead||'';$('budget').value=r.budget??0;$('spent').value=r.spent??0;$('beneficiaries').value=r.beneficiaries??0;$('programmeDate').value=r.programmeDate||'';$('impact').value=r.impact||'';$('formMessage').textContent='';$('projectDialog').showModal();initPickerMap()}
+async function saveRecord(e){e.preventDefault();const id=$('recordId').value;const data={name:$('name').value.trim(),section:$('section').value,category:$('category').value,year:Number($('year').value),status:$('status').value,state:$('state').value.trim(),location:$('location').value.trim(),latitude:$('latitude').value===''?null:Number($('latitude').value),longitude:$('longitude').value===''?null:Number($('longitude').value),partner:$('partner').value.trim(),lead:$('lead').value.trim(),budget:Number($('budget').value)||0,spent:Number($('spent').value)||0,beneficiaries:Number($('beneficiaries').value)||0,programmeDate:$('programmeDate').value,impact:$('impact').value.trim(),...Object.fromEntries(APPLICANT_KEYS.map(k=>[k,$(k).value.trim()])),approval:$('approval').value,nposStatus:$('nposStatus').value,nposNo:$('nposNo').value.trim(),nposPaymentDate:$('nposPaymentDate').value,paymentStatus:$('paymentStatus').value,clearanceDate:$('clearanceDate').value,updatedAt:serverTimestamp(),updatedBy:currentUser.email};if(!data.name){$('formMessage').textContent='Programme name is required.';return}if(!checkForm(data,id))return;try{if(id)await updateDoc(doc(db,'sports_programmes',id),data);else await addDoc(collection(db,'sports_programmes'),{...data,createdAt:serverTimestamp(),createdBy:currentUser.email});$('projectDialog').close();await loadRecords();toast(id?'Programme updated':'Programme added')}catch(err){console.error(err);$('formMessage').textContent='Save failed: '+err.message}}
 function exportCsv(rows=records){const cols=['name','section','category','year','status','state','location','latitude','longitude','partner','lead','budget','spent','beneficiaries','programmeDate','impact',...NPOS_KEYS,...APPLICANT_KEYS];const csv=[cols.join(','),...rows.map(r=>cols.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))].join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='TNB_Sport_Management_Programmes.csv';a.click();URL.revokeObjectURL(a.href)}
 function parseCsv(text){
   const table=[];let row=[],v='',q=false;const s=text.replace(/^\uFEFF/,'');
