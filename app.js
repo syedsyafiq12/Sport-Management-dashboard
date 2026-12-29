@@ -40,7 +40,7 @@ function ensureBudgetUi(){
   pending.addEventListener('click',e=>{const t=e.target.closest('[data-id],[data-act]');if(!t)return;if(t.dataset.act){showAllPending=!showAllPending;renderPending()}else{selectedId=t.dataset.id;renderDetail();$('detail').closest('.side').scrollIntoView({behavior:'smooth',block:'center'})}});
   const report=document.createElement('button');report.type='button';report.id='reportBtn';report.className='btn';report.textContent='Management report';report.addEventListener('click',openReport);$('addProjectBtn').before(report);
   const backup=document.createElement('button');backup.type='button';backup.id='backupBtn';backup.className='btn';backup.textContent='Full backup (Excel)';backup.addEventListener('click',fullBackup);report.before(backup);
-  const compare=document.createElement('button');compare.type='button';compare.id='compareBtn';compare.className='btn';compare.textContent='Compare years';compare.addEventListener('click',openComparison);report.before(compare);
+  ensureCompareTab();
   $('projectForm').addEventListener('input',()=>{if($('dupWarning')||document.querySelector('#projectForm .field-error'))clearFormChecks()});
   card.addEventListener('click',e=>{
     const t=e.target.closest('[data-act],[data-pillar],[data-type]');if(!t)return;
@@ -98,7 +98,7 @@ function render(){
   const counts=STATUSES.map(s=>({s,n:inStatus.filter(r=>r.status===s).length}));
   $('pipeBar').innerHTML=counts.filter(c=>c.n).map(c=>`<span class="${slug(c.s)}" style="flex:${c.n}" title="${c.s}: ${c.n}"></span>`).join('');
   $('pipeLegend').innerHTML=counts.map(c=>`<button data-status="${c.s}" aria-pressed="${c.s===activeStatus}"><i class="dot ${slug(c.s)}"></i>${c.s} <b>${c.n}</b></button>`).join('');
-  renderList();renderDetail();renderPending();renderProgrammeTable();renderProgrammeMap();
+  renderList();renderDetail();renderPending();renderProgrammeTable();renderProgrammeMap();renderCompare();
 }
 function renderList(){
   const by=$('sortBy').value,text=k=>(a,b)=>String(a[k]||'').localeCompare(String(b[k]||''));
@@ -162,23 +162,56 @@ function getView(){
   let view=$('reportView');if(view)return view;
   view=document.createElement('div');view.id='reportView';document.body.append(view);
   view.addEventListener('click',e=>{const act=e.target.dataset.act;if(act==='print')window.print();if(act==='close')document.body.classList.remove('reporting')});
-  view.addEventListener('change',e=>{if(e.target.dataset.year)drawComparison($('yearA').value,$('yearB').value)});
   return view;
 }
-function openComparison(){
-  const a=Number(budgetYear()),b=a>2024?a-1:a+1;
-  drawComparison(String(a),String(b));
-  document.body.classList.add('reporting');window.scrollTo(0,0);
+// null until the user picks years; until then the pair follows the dashboard year
+let comparePick=null;
+function comparePair(){
+  if(comparePick)return comparePick;
+  const a=Number(budgetYear());
+  return[String(a),String(a>2024?a-1:a+1)];
 }
-function drawComparison(a,b){
+function compareData(a,b){
+  const A=records.filter(r=>String(r.year)===a),B=records.filter(r=>String(r.year)===b);
+  const line=(label,fn,format,sub)=>{const x=fn(A),y=fn(B),pct=y?Math.round((x-y)/y*100):null;return{label,x,y,format,sub,change:pct===null?'—':(pct>0?'+':'')+pct+'%'}};
+  const count=n=>n.toLocaleString(),spent=filter=>rows=>total(rows.filter(filter),'spent');
+  return{
+    empty:[...new Set([[a,A],[b,B]].filter(x=>!x[1].length).map(x=>'FY'+x[0]))],
+    summary:[line('Total spent',spent(()=>true),money),line('Programmes',r=>r.length,count),line('Participants',r=>total(r,'beneficiaries'),count)],
+    pillars:['Hockey','CSR','Golf'].flatMap(s=>[line(s,spent(r=>r.section===s),money),...(s==='CSR'?SECTION_TYPES.CSR.map(t=>line(t,spent(r=>r.section==='CSR'&&r.category===t),money,true)):[])])
+  };
+}
+function ensureCompareTab(){
+  const tabs=document.createElement('nav');tabs.id='viewTabs';tabs.setAttribute('aria-label','Dashboard views');
+  tabs.innerHTML='<button type="button" data-tab="overview" aria-pressed="true">Overview</button><button type="button" data-tab="compare" aria-pressed="false">Compare years</button>';
+  const panel=document.createElement('section');panel.id='compareView';
+  document.querySelector('#appView header').after(tabs,panel);
+  tabs.addEventListener('click',e=>{
+    const tab=e.target.dataset.tab;if(!tab)return;
+    $('appView').classList.toggle('comparing',tab==='compare');
+    tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));
+    // the map has no size while hidden, so draw it again when the overview returns
+    if(tab==='overview'){window.dispatchEvent(new Event('resize'));render()}
+  });
+  panel.addEventListener('change',e=>{if(!e.target.dataset.year)return;comparePick=[$('yearA').value,$('yearB').value];renderCompare()});
+}
+function renderCompare(){
+  const panel=$('compareView');if(!panel)return;
+  const[a,b]=comparePair(),data=compareData(a,b),focus=document.activeElement?.id;
   const years=[2030,2029,2028,2027,2026,2025,2024].map(String);
   const select=(id,label,value)=>`<label>${label} <select id="${id}" data-year="1">${years.map(y=>`<option${y===value?' selected':''}>${y}</option>`).join('')}</select></label>`;
-  const A=records.filter(r=>String(r.year)===a),B=records.filter(r=>String(r.year)===b);
-  const line=(label,fn,format,sub)=>{const x=fn(A),y=fn(B),pct=y?Math.round((x-y)/y*100):null;return `<tr${sub?' class="subline"':''}><td>${esc(label)}</td><td>${format(x)}</td><td>${format(y)}</td><td>${pct===null?'—':(pct>0?'+':'')+pct+'%'}</td></tr>`};
-  const count=n=>n.toLocaleString(),spent=filter=>rows=>total(rows.filter(filter),'spent');
-  const empty=[...new Set([[a,A],[b,B]].filter(x=>!x[1].length).map(x=>'FY'+x[0]))];
-  const body=empty.length?`<p>No programmes recorded for ${empty.join(' or ')}. Choose another year.</p>`:`<table class="compare"><thead><tr><th></th><th>FY${a}</th><th>FY${b}</th><th>Change</th></tr></thead><tbody>${line('Expenditure',spent(()=>true),money)}${line('Programmes',r=>r.length,count)}${line('Participants',r=>total(r,'beneficiaries'),count)}${['Hockey','CSR','Golf'].map(s=>line(s+' expenditure',spent(r=>r.section===s),money)+(s==='CSR'?SECTION_TYPES.CSR.map(t=>line(t,spent(r=>r.section==='CSR'&&r.category===t),money,true)).join(''):'')).join('')}</tbody></table><p class="muted">Change is FY${a} against FY${b}.</p>`;
-  getView().innerHTML=`<div class="report-tools"><button data-act="close">Back to dashboard</button><button data-act="print">Print or save as PDF</button></div><h1>Compare years: FY${a} and FY${b}</h1><p>TNB Sport Management · Prepared ${todayText()}</p><div class="pickers">${select('yearA','Year',a)}${select('yearB','compared with',b)}</div>${body}`;
+  const bar=(year,value,max,cls,format)=>`<div class="cmp-bar"><span>FY${year}</span><span class="cmp-track"><i class="${cls}" style="width:${max?value/max*100:0}%"></i></span><b>${format(value)}</b></div>`;
+  const item=l=>{const max=Math.max(l.x,l.y);return `<div class="cmp-item${l.sub?' sub':''}"><div class="cmp-head"><span>${esc(l.label)}</span><span>${l.change}</span></div>${bar(a,l.x,max,'now',l.format)}${bar(b,l.y,max,'then',l.format)}</div>`};
+  const body=data.empty.length?`<div class="card"><p>No programmes recorded for ${data.empty.join(' or ')}. Choose another year.</p></div>`:`<div class="card"><h2>Summary</h2>${data.summary.map(item).join('')}</div><div class="card"><h2>By pillar</h2>${data.pillars.map(item).join('')}</div><p class="muted">Change is FY${a} against FY${b}.</p>`;
+  panel.innerHTML=`<div class="pickers">${select('yearA','Year',a)}${select('yearB','compared with',b)}</div>${body}`;
+  if(focus==='yearA'||focus==='yearB')$(focus).focus();
+}
+function comparisonTable(){
+  const[a,b]=comparePair(),data=compareData(a,b);
+  // without a choice from the user, leave the section out rather than print an empty year
+  if(data.empty.length)return comparePick?`<h2>Compare years: FY${a} and FY${b}</h2><p>No programmes recorded for ${data.empty.join(' or ')}.</p>`:'';
+  const row=l=>`<tr${l.sub?' class="subline"':''}><td>${esc(l.label)}</td><td>${l.format(l.x)}</td><td>${l.format(l.y)}</td><td>${l.change}</td></tr>`;
+  return `<div class="cmp-page"><h2>Compare years: FY${a} and FY${b}</h2><table class="compare"><thead><tr><th></th><th>FY${a}</th><th>FY${b}</th><th>Change</th></tr></thead><tbody>${[...data.summary,...data.pillars].map(row).join('')}</tbody></table></div>`;
 }
 function openReport(){
   const year=budgetYear(),rows=records.filter(r=>String(r.year)===year),plan=planFor(year),items=pendingItems(rows);
@@ -191,7 +224,8 @@ function openReport(){
     +table('Programme status',['Status','Programmes','Expenditure'],grouped(STATUSES,r=>r.status))
     +table('Approval',['Level','Programmes','Expenditure'],grouped([...APPROVERS.map(a=>a[0]),'Not set'],approvalOf))
     +table('Payment',['Status','Programmes','Expenditure'],grouped(PAY_GROUPS.map(a=>a[0]),payGroup))
-    +table(`Needs attention (${items.length})`,['Programme','Action','Waiting'],items.slice(0,5).map(x=>[esc(x.r.name),x.label,x.when]));
+    +table(`Needs attention (${items.length})`,['Programme','Action','Waiting'],items.slice(0,5).map(x=>[esc(x.r.name),x.label,x.when]))
+    +comparisonTable();
   document.body.classList.add('reporting');window.scrollTo(0,0);
 }
 let allowDuplicate=false;
